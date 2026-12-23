@@ -13,3 +13,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Simulate all 8 RTL cores with iverilog -g2001 -Wall
+        run: |
+          set -euo pipefail
+          for f in rtl/*.v; do
+            name=$(basename "$f" .v)
+            echo "=== Simulating $name ==="
+            iverilog -g2001 -Wall -o "/tmp/sim_${name}.vvp" "$f" "tb/tb_${name}.v"
+            vvp "/tmp/sim_${name}.vvp" | tee "/tmp/out_${name}.txt"
+            grep -q "PASS" "/tmp/out_${name}.txt"
+          done
