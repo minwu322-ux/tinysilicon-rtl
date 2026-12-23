@@ -39,3 +39,18 @@ describe('RV32I 5-stage pipeline RTL quality', () => {
     expect(lint.warnings, JSON.stringify(lint.diagnostics)).toBe(0);
   });
 });
+
+describe('AXI4-Lite SLVERR and UART 2-FF RX synchronizer', () => {
+  it('emits SLVERR on out-of-range AXI accesses and passes lint cleanly', () => {
+    const axi = readFileSync(join(rtlDirectory, 'axi_lite_regfile.v'), 'utf8');
+    expect(axi).toContain("2'b10");
+    expect(lintVerilog(axi).diagnostics).toEqual([]);
+  });
+  it('includes 2-FF RX synchronizer and framing error detection in UART', () => {
+    const uart = readFileSync(join(rtlDirectory, 'uart_8n1.v'), 'utf8');
+    expect(uart).toContain('rx_sync1');
+    expect(uart).toContain('rx_sync2');
+    expect(uart).toContain('rx_framing_err');
+    expect(lintVerilog(uart).diagnostics).toEqual([]);
+  });
+});

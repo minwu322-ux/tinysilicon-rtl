@@ -163,3 +163,18 @@ describe('RV32I hazard-aware pipeline extensions', () => {
     expect(result.pipelineCycles).toBe(result.retired + 4 + 1 + 2);
   });
 });
+
+describe('RV32I JAL/JALR subroutine call & return', () => {
+  it('calls a subroutine with jal, returns with jalr, and tracks flush cycles', () => {
+    const res = executeRv32([
+      { op: 'addi', rd: 10, rs1: 0, imm: 15 }, // 0: arg = 15
+      { op: 'jal', rd: 1, offset: 2 },          // 1: call fn@3, ra = 2
+      { op: 'beq', rs1: 0, rs2: 0, offset: 5 }, // 2: jump to end
+      { op: 'addi', rd: 11, rs1: 10, imm: 27 }, // 3: fn: a1 = a0 + 27 = 42
+      { op: 'jalr', rd: 0, rs1: 1, imm: 0 },    // 4: ret
+    ]);
+    expect(res.registers[11]).toBe(42);
+    expect(res.registers[1]).toBe(2);
+    expect(res.flushes).toBe(3);
+  });
+});

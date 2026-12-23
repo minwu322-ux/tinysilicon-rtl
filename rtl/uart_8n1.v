@@ -9,6 +9,11 @@ module uart_8n1 #(parameter CLKS_PER_BIT = 16) (
   integer tx_count, rx_count;
   reg [2:0] tx_bit, rx_bit;
   reg [7:0] tx_shift, rx_shift;
+  reg rx_sync1, rx_sync2, rx_framing_err;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin rx_sync1 <= 1'b1; rx_sync2 <= 1'b1; end
+    else begin rx_sync1 <= rx; rx_sync2 <= rx_sync1; end
+  end
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin tx_state<=IDLE; tx<=1; tx_busy<=0; tx_count<=0; tx_bit<=0; tx_shift<=0; end
     else case (tx_state)
@@ -22,20 +27,22 @@ module uart_8n1 #(parameter CLKS_PER_BIT = 16) (
     endcase
   end
   always @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin rx_state<=IDLE; rx_count<=0; rx_bit<=0; rx_shift<=0; rx_data<=0; rx_valid<=0; end
+    if (!rst_n) begin rx_state<=IDLE; rx_count<=0; rx_bit<=0; rx_shift<=0; rx_data<=0; rx_valid<=0; rx_framing_err<=1'b0; end
     else begin
       rx_valid<=0;
+      rx_framing_err<=1'b0;
       case (rx_state)
-        IDLE: if (!rx) begin rx_count<=0; rx_state<=START; end
+        IDLE: if (!rx_sync2) begin rx_count<=0; rx_state<=START; end
         START: if (rx_count == (CLKS_PER_BIT/2)) begin
-          if (!rx) begin rx_count<=0; rx_bit<=0; rx_state<=DATA; end else rx_state<=IDLE;
+          if (!rx_sync2) begin rx_count<=0; rx_bit<=0; rx_state<=DATA; end else rx_state<=IDLE;
         end else rx_count<=rx_count+1;
         DATA: if (rx_count == CLKS_PER_BIT-1) begin
-          rx_count<=0; rx_shift[rx_bit]<=rx;
+          rx_count<=0; rx_shift[rx_bit]<=rx_sync2;
           if (rx_bit==7) rx_state<=STOP; else rx_bit<=rx_bit+1'b1;
         end else rx_count<=rx_count+1;
         STOP: if (rx_count == CLKS_PER_BIT-1) begin
-          rx_count<=0; rx_state<=IDLE; if (rx) begin rx_data<=rx_shift; rx_valid<=1; end
+          rx_count<=0; rx_state<=IDLE;
+          if (rx_sync2) begin rx_data<=rx_shift; rx_valid<=1; end else rx_framing_err<=1'b1;
         end else rx_count<=rx_count+1;
         default: rx_state<=IDLE;
       endcase

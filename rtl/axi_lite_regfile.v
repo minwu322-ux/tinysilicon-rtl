@@ -31,12 +31,15 @@ module axi_lite_regfile #(
       if (!S_AXI_BVALID && aw_pending && w_pending) begin
         if (write_index < NUM_REGS) for (lane = 0; lane < DATA_WIDTH/8; lane = lane + 1)
           if (wstrb_reg[lane]) regs[write_index][lane*8 +: 8] <= wdata_reg[lane*8 +: 8];
-        aw_pending <= 0; w_pending <= 0; S_AXI_BRESP <= 0; S_AXI_BVALID <= 1;
+        aw_pending <= 0; w_pending <= 0;
+        S_AXI_BRESP <= (write_index < NUM_REGS) ? 2'b00 : 2'b10;
+        S_AXI_BVALID <= 1;
       end
       if (S_AXI_BVALID && S_AXI_BREADY) S_AXI_BVALID <= 0;
       if (S_AXI_ARREADY && S_AXI_ARVALID) begin
         S_AXI_RDATA <= (read_index < NUM_REGS) ? regs[read_index] : {DATA_WIDTH{1'b0}};
-        S_AXI_RRESP <= 0; S_AXI_RVALID <= 1;
+        S_AXI_RRESP <= (read_index < NUM_REGS) ? 2'b00 : 2'b10;
+        S_AXI_RVALID <= 1;
       end else if (S_AXI_RVALID && S_AXI_RREADY) S_AXI_RVALID <= 0;
     end
   end

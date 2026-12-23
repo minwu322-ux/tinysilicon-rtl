@@ -14,7 +14,9 @@ export type RvInstruction =
   | { readonly op: 'beq'; readonly rs1: number; readonly rs2: number; readonly offset: number }
   | { readonly op: 'bne'; readonly rs1: number; readonly rs2: number; readonly offset: number }
   | { readonly op: 'blt'; readonly rs1: number; readonly rs2: number; readonly offset: number }
-  | { readonly op: 'bge'; readonly rs1: number; readonly rs2: number; readonly offset: number };
+  | { readonly op: 'bge'; readonly rs1: number; readonly rs2: number; readonly offset: number }
+  | { readonly op: 'jal'; readonly rd: number; readonly offset: number }
+  | { readonly op: 'jalr'; readonly rd: number; readonly rs1: number; readonly imm: number };
 
 export interface RvResult {
   readonly registers: readonly number[];
@@ -34,7 +36,7 @@ function registerIndex(index: number): void {
 
 function usesRegister(inst: RvInstruction, reg: number): boolean {
   if (reg === 0) return false;
-  if (inst.rs1 === reg) return true;
+  if ('rs1' in inst && inst.rs1 === reg) return true;
   if ('rs2' in inst && inst.rs2 === reg) return true;
   return false;
 }
@@ -151,6 +153,23 @@ export function executeRv32(
         }
         break;
       }
+      case 'jal':
+        registerIndex(inst.rd);
+        rd = inst.rd;
+        result = pc + 1;
+        nextPc = pc + inst.offset;
+        flushes++;
+        prevLoadRd = 0;
+        break;
+      case 'jalr':
+        registerIndex(inst.rd);
+        registerIndex(inst.rs1);
+        rd = inst.rd;
+        result = pc + 1;
+        nextPc = signedWord(regs[inst.rs1]! + inst.imm);
+        flushes++;
+        prevLoadRd = 0;
+        break;
       default: {
         const neverInst: never = inst;
         throw new Error(`unsupported instruction ${String(neverInst)}`);

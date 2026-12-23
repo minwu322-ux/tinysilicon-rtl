@@ -16,7 +16,7 @@ module rv32i_5stage (
   reg [2:0] idex_funct3;
   reg [6:0] idex_funct7;
   reg idex_regwrite, idex_memread, idex_memwrite, idex_memtoreg;
-  reg idex_branch, idex_aluimm, idex_lui, idex_auipc;
+  reg idex_branch, idex_aluimm, idex_lui, idex_auipc, idex_jal, idex_jalr;
   reg [31:0] exmem_alu, exmem_b;
   reg [4:0] exmem_rd;
   reg exmem_regwrite, exmem_memread, exmem_memwrite, exmem_memtoreg;
@@ -35,7 +35,7 @@ module rv32i_5stage (
 
   reg [31:0] immediate;
   reg dec_regwrite, dec_memread, dec_memwrite, dec_memtoreg;
-  reg dec_branch, dec_aluimm, dec_lui, dec_auipc;
+  reg dec_branch, dec_aluimm, dec_lui, dec_auipc, dec_jal, dec_jalr;
 
   always @* begin
     immediate = 32'd0;
@@ -47,6 +47,8 @@ module rv32i_5stage (
     dec_aluimm = 1'b0;
     dec_lui = 1'b0;
     dec_auipc = 1'b0;
+    dec_jal = 1'b0;
+    dec_jalr = 1'b0;
     case (opcode)
       7'b0010011: begin
         immediate = {{20{ifid_inst[31]}}, ifid_inst[31:20]};
@@ -81,6 +83,17 @@ module rv32i_5stage (
         immediate = {ifid_inst[31:12], 12'd0};
         dec_regwrite = 1'b1;
         dec_auipc = 1'b1;
+      end
+      7'b1101111: begin
+        immediate = {{11{ifid_inst[31]}}, ifid_inst[31], ifid_inst[19:12], ifid_inst[20], ifid_inst[30:21], 1'b0};
+        dec_regwrite = 1'b1;
+        dec_jal = 1'b1;
+      end
+      7'b1100111: begin
+        immediate = {{20{ifid_inst[31]}}, ifid_inst[31:20]};
+        dec_regwrite = 1'b1;
+        dec_aluimm = 1'b1;
+        dec_jalr = 1'b1;
       end
       default: begin
       end
@@ -124,6 +137,7 @@ module rv32i_5stage (
     endcase
   end
   wire [31:0] alu_result =
+    (idex_jal || idex_jalr) ? (idex_pc + 32'd4) :
     idex_lui ? idex_imm :
     idex_auipc ? (idex_pc + idex_imm) :
     (idex_memread || idex_memwrite) ? (op_a + idex_imm) : alu_core;
@@ -143,7 +157,9 @@ module rv32i_5stage (
     endcase
   end
   wire branch_taken = idex_branch && branch_cond;
-  wire flush_if_id = branch_taken;
+  wire jump_taken = idex_jal || idex_jalr;
+  wire [31:0] redirect_pc = idex_jalr ? ((op_a + idex_imm) & ~32'd1) : (idex_pc + idex_imm);
+  wire flush_if_id = branch_taken || jump_taken;
 
   always @* begin
     imem_addr = pc;
@@ -160,7 +176,7 @@ module rv32i_5stage (
       idex_opcode <= 7'd0; idex_funct3 <= 3'd0; idex_funct7 <= 7'd0;
       idex_regwrite <= 1'b0; idex_memread <= 1'b0; idex_memwrite <= 1'b0;
       idex_memtoreg <= 1'b0; idex_branch <= 1'b0; idex_aluimm <= 1'b0;
-      idex_lui <= 1'b0; idex_auipc <= 1'b0;
+      idex_lui <= 1'b0; idex_auipc <= 1'b0; idex_jal <= 1'b0; idex_jalr <= 1'b0;
       exmem_alu <= 32'd0; exmem_b <= 32'd0; exmem_rd <= 5'd0;
       exmem_regwrite <= 1'b0; exmem_memread <= 1'b0; exmem_memwrite <= 1'b0; exmem_memtoreg <= 1'b0;
       memwb_value <= 32'd0; memwb_rd <= 5'd0; memwb_regwrite <= 1'b0;
@@ -169,8 +185,8 @@ module rv32i_5stage (
       if (memwb_regwrite && (memwb_rd != 5'd0)) regs[memwb_rd] <= memwb_value;
       regs[0] <= 32'd0;
 
-      if (branch_taken) begin
-        pc <= idex_pc + idex_imm;
+      if (flush_if_id) begin
+        pc <= redirect_pc;
         ifid_pc <= 32'd0;
         ifid_inst <= 32'h0000_0013;
       end else if (!stall_if_id) begin
@@ -185,14 +201,14 @@ module rv32i_5stage (
         idex_opcode <= 7'd0; idex_funct3 <= 3'd0; idex_funct7 <= 7'd0;
         idex_regwrite <= 1'b0; idex_memread <= 1'b0; idex_memwrite <= 1'b0;
         idex_memtoreg <= 1'b0; idex_branch <= 1'b0; idex_aluimm <= 1'b0;
-        idex_lui <= 1'b0; idex_auipc <= 1'b0;
+        idex_lui <= 1'b0; idex_auipc <= 1'b0; idex_jal <= 1'b0; idex_jalr <= 1'b0;
       end else begin
         idex_pc <= ifid_pc; idex_a <= regs[rs1]; idex_b <= regs[rs2]; idex_imm <= immediate;
         idex_rs1 <= rs1; idex_rs2 <= rs2; idex_rd <= rd;
         idex_opcode <= opcode; idex_funct3 <= funct3; idex_funct7 <= funct7;
         idex_regwrite <= dec_regwrite; idex_memread <= dec_memread; idex_memwrite <= dec_memwrite;
         idex_memtoreg <= dec_memtoreg; idex_branch <= dec_branch; idex_aluimm <= dec_aluimm;
-        idex_lui <= dec_lui; idex_auipc <= dec_auipc;
+        idex_lui <= dec_lui; idex_auipc <= dec_auipc; idex_jal <= dec_jal; idex_jalr <= dec_jalr;
       end
 
       exmem_alu <= alu_result;
