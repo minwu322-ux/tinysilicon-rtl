@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 module tb_round_robin_arbiter;
   reg clk=0,rst_n=0,advance=0; reg [3:0] request=4'b1111; wire [3:0] grant; always #5 clk=~clk;
   round_robin_arbiter #(.N(4),.INDEX_WIDTH(2)) dut(clk,rst_n,request,advance,grant);

@@ -1,7 +1,9 @@
-# TinySilicon RTL
+﻿# TinySilicon RTL
 
 ![CI](https://github.com/minwu322-ux/tinysilicon-rtl/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+
+![Preview](docs/preview.png)
 
 Synthesizable Verilog-2001 RTL IP core collection paired with TypeScript golden reference models, a built-in static linter, an interactive explorer UI, and **real Icarus Verilog (`iverilog -g2001 -Wall` + `vvp`) simulation verified on every GitHub Actions CI run**.
 
@@ -14,7 +16,7 @@ Synthesizable Verilog-2001 RTL IP core collection paired with TypeScript golden 
 | `async_gray_fifo.v` | Dual-clock asynchronous FIFO using Gray-coded pointers and 2-FF CDC synchronizers | `tb_async_gray_fifo.v` |
 | `booth4_wallace_mac.v` | Signed Radix-4 Booth multiply-accumulate unit | `tb_booth4_wallace_mac.v` |
 | `round_robin_arbiter.v` | Fair parameterized round-robin arbiter | `tb_round_robin_arbiter.v` |
-| `sobel_conv2d.v` | Streaming 3×3 Sobel edge-detection convolution engine | `tb_sobel_conv2d.v` |
+| `sobel_conv2d.v` | Streaming 3脳3 Sobel edge-detection convolution engine | `tb_sobel_conv2d.v` |
 | `spi_master.v` | Configurable SPI master supporting CPOL/CPHA modes | `tb_spi_master.v` |
 | `uart_8n1.v` | 8N1 UART transceiver with 2-FF RX metastability synchronizer and framing error detection | `tb_uart_8n1.v` |
 

@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 module tb_async_gray_fifo;
   reg wc=0,rc=0,wrst=0,rrst=0,we=0,re=0; reg [7:0] wd=0; wire [7:0] rd; wire full,empty;
   always #5 wc=~wc; always #7 rc=~rc;
