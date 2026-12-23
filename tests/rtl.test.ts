@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { lintVerilog } from '../src/lint/verilogLint';
 
 const rtlDirectory = join(process.cwd(), 'rtl');
 const rtlFiles = readdirSync(rtlDirectory).filter((file) => file.endsWith('.v'));
@@ -23,5 +24,18 @@ describe('Verilog structural and width lint', () => {
     expect(benches).toHaveLength(8);
     for (const bench of benches)
       expect(readFileSync(join(tbDirectory, bench), 'utf8')).toMatch(/\$fatal/);
+  });
+});
+
+describe('RV32I 5-stage pipeline RTL quality', () => {
+  it('implements forwarding, hazard stall, branch flush, and passes lint cleanly', () => {
+    const rtl = readFileSync(join(rtlDirectory, 'rv32i_5stage.v'), 'utf8');
+    expect(rtl).toContain('fwd_a');
+    expect(rtl).toContain('fwd_b');
+    expect(rtl).toContain('stall_if_id');
+    expect(rtl).toContain('flush_if_id');
+    const lint = lintVerilog(rtl);
+    expect(lint.errors, JSON.stringify(lint.diagnostics)).toBe(0);
+    expect(lint.warnings, JSON.stringify(lint.diagnostics)).toBe(0);
   });
 });

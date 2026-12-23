@@ -132,3 +132,34 @@ describe('RV32I subset and Sobel', () => {
     expect(() => sobelImage([[1], [1, 2]])).toThrow(RangeError);
   });
 });
+
+describe('RV32I hazard-aware pipeline extensions', () => {
+  it('executes full ALU/branch ops and counts load-use stalls and branch flushes', () => {
+    const result = executeRv32([
+      { op: 'addi', rd: 1, rs1: 0, imm: 10 },
+      { op: 'addi', rd: 2, rs1: 0, imm: 3 },
+      { op: 'sub', rd: 3, rs1: 1, rs2: 2 },
+      { op: 'and', rd: 4, rs1: 1, rs2: 2 },
+      { op: 'or', rd: 5, rs1: 1, rs2: 2 },
+      { op: 'xor', rd: 6, rs1: 1, rs2: 2 },
+      { op: 'sll', rd: 7, rs1: 2, rs2: 2 },
+      { op: 'slt', rd: 8, rs1: 2, rs2: 1 },
+      { op: 'sw', rs1: 0, rs2: 3, imm: 16 },
+      { op: 'lw', rd: 9, rs1: 0, imm: 16 },
+      { op: 'add', rd: 10, rs1: 9, rs2: 2 },
+      { op: 'bne', rs1: 10, rs2: 0, offset: 2 },
+      { op: 'addi', rd: 11, rs1: 0, imm: 99 },
+    ]);
+    expect(result.registers[3]).toBe(7);
+    expect(result.registers[4]).toBe(2);
+    expect(result.registers[5]).toBe(11);
+    expect(result.registers[6]).toBe(9);
+    expect(result.registers[7]).toBe(24);
+    expect(result.registers[8]).toBe(1);
+    expect(result.registers[10]).toBe(10);
+    expect(result.registers[11]).toBe(0);
+    expect(result.stalls).toBe(1);
+    expect(result.flushes).toBe(1);
+    expect(result.pipelineCycles).toBe(result.retired + 4 + 1 + 2);
+  });
+});
